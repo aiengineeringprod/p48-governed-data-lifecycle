@@ -1,0 +1,83 @@
+name: p48-governed-data-lifecycle
+services:
+  db:
+    image: p48-governed-data-lifecycle-db:local
+    build:
+      context: ./deploy
+      dockerfile: Dockerfile.db
+    environment:
+      POSTGRES_DB: p48
+      POSTGRES_USER: p48
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U p48 -d p48"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://p48:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/p48
+      AUTH_KEYS: '{"${P48_API_KEY:?Set P48_API_KEY in .env}":{"tenant_id":"learning-lab","caller_id":"local-engineer","role":"engineer"},"${P48_GOVERNANCE_KEY:?Set P48_GOVERNANCE_KEY in .env}":{"tenant_id":"learning-lab","caller_id":"local-officer","role":"governance"}}'
+      ALLOW_SIMULATED_CLOCK: ${ALLOW_SIMULATED_CLOCK:-false}
+      DEADLINE_READ_S: ${DEADLINE_READ_S:-2.0}
+      DEADLINE_WRITE_S: ${DEADLINE_WRITE_S:-5.0}
+      RETRY_MAX_ATTEMPTS: ${RETRY_MAX_ATTEMPTS:-3}
+      RETRY_BACKOFF_BASE_S: ${RETRY_BACKOFF_BASE_S:-0.05}
+      RETRY_BACKOFF_CAP_S: ${RETRY_BACKOFF_CAP_S:-1.0}
+      RECONCILE_GRACE_S: ${RECONCILE_GRACE_S:-10.0}
+    ports:
+      - "127.0.0.1:8248:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  ui:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:5248:8080"
+    environment:
+      BACKEND_UPSTREAM: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+  ui-tests:
+    build:
+      context: ./frontend
+      target: test
+    profiles: [test]
+  tests:
+    build:
+      context: ./backend
+      target: test
+    profiles: [test]
+    environment:
+      TEST_DATABASE_URL: postgresql+asyncpg://p48:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@test-db:5432/p48_test
+    depends_on:
+      test-db:
+        condition: service_healthy
+  test-db:
+    image: postgres:16-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_DB: p48_test
+      POSTGRES_USER: p48
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U p48 -d p48_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  postgres-data:

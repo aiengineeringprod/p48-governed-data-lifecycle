@@ -11,7 +11,9 @@ curl http://127.0.0.1:5248/health/ready     # via the nginx proxy: {"status":"re
 
 Open **http://127.0.0.1:5248**, connect with `P48_GOVERNANCE_KEY` (or `P48_API_KEY` for read and ingest only), and use the left menu. Swagger is at `/docs` through the UI and at http://127.0.0.1:8248/docs directly. The raw spec is at `/openapi.json`.
 
-> **Status:** Docker Compose was **not run**. The Docker engine did not respond when checked (`docker info` timed out), so it was not restarted. The compose file and Dockerfiles are written but unverified. Everything below was verified natively: a Postgres 18 cluster with pgvector installed, the API on 127.0.0.1:8248, and the Vite UI on 127.0.0.1:5248.
+> **Verification:** Current source-matched fixture/container evidence is recorded in
+> [docs/verification.md](docs/verification.md). The earlier native report is preserved
+> separately; neither report establishes live Azure or independent acceptance.
 
 ### Screenshots
 
@@ -135,7 +137,7 @@ The database tests truncate `p48_test`. Never point `TEST_DATABASE_URL` at real 
 
 ## Known limitations and deferred controls
 
-- Docker Compose was not run (Docker engine unresponsive). Live Azure was not verified and no Azure OpenAI call is made: classification is deterministic and needs no model.
+- Live Azure was not verified and no Azure OpenAI call is made: classification is deterministic and needs no model. See the current fixture/container evidence in [docs/verification.md](docs/verification.md).
 - Timeouts, bounded retries and unknown-outcome handling are implemented for every external call (see the section above). Faults are tested in-process by injecting slow or lost-reply steps. Network partitions, a database that stops mid-commit and clock skew are not tested. There is no circuit breaker.
 - Retention sweeps run on demand (`POST /api/v1/retention/sweep`), not on a schedule.
 - Classification is pattern-based. It is not a semantic or ML classifier, so it can miss sensitive text that matches no rule.
@@ -152,12 +154,12 @@ The [Compose CI workflow](.github/workflows/compose-ci.yml) runs on pull request
 pushes to `main`/`master`, and manual dispatch. It builds images, executes backend
 and frontend tests, starts a fresh fixture stack, and checks readiness, OpenAPI
 and Swagger through the UI proxy.
-Browser scenarios are not part of this project's baseline CI gate.
+This project also runs Playwright scenarios; install frontend dependencies and Chromium before running locally.
 
 Run the same checks from this project directory:
 
 ```bash
-python3 .github/scripts/compose_ci.py --project-id p48
+python3 .github/scripts/compose_ci.py --project-id p48 --browser
 ```
 
 CI generates temporary credentials from `.env.example`; it does not read or

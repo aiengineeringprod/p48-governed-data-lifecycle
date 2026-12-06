@@ -1,5 +1,48 @@
 # P48 verification
 
+## Current fixture/container release (2026-12-06)
+
+The [source-matched release report](../../../quality/ci-checks/p48-browser-release/results.json)
+records **93 backend, 27 frontend and 2 browser tests passing, with zero skips**.
+Image builds, fresh PostgreSQL/pgvector runtime readiness, UI-proxied OpenAPI
+(22 paths), Swagger and owned cleanup passed. The 8 README-linked screenshots
+were captured through the running container UI; publication checks byte-compare
+them with the release captures.
+
+Run from this project directory after installing frontend dependencies and Chromium:
+
+```bash
+python3 .github/scripts/compose_ci.py --project-id p48 --browser
+```
+
+CI supplies random temporary credentials from `.env.example`, not `.env`, and
+requires a governance principal in the learning tenant. The browser ingests a
+dataset, checks retained lineage and retention refusal, places/releases a legal
+hold, runs a simulated-clock sweep and requires a disposed result for that exact
+dataset. Certificate verification requires a matching hash and nonempty,
+all-zero residue counts; the audit chain must verify. Source code/API content,
+Knowledge Base navigation, quiz grading with at least seven questions and
+mobile controls within a one-pixel overflow allowance also pass.
+
+The six Knowledge Base labels previously used five positional icons, preventing
+the initial render. Named icons fix the mismatch, with a disconnected-render
+component regression. Initial attempts exposed invalid Testing Library options
+and a missing per-file jsdom directive in that regression; both were corrected.
+Failed attempt reports/logs remain alongside the final report. Exact Compose
+namespace checks confirm no owned containers or volumes remain.
+
+This is a source-fingerprinted working-tree fixture run, **not** clean-checkout
+reproduction, hosted Actions, live Azure, network-fault acceptance or independent
+production certification. Existing databases and volumes were not migrated.
+The simulated sweep is not evidence of a production scheduler, backup deletion
+or externally anchored audit retention. Remaining integration limits below
+still apply.
+
+## Historical native report
+
+Everything below describes the earlier native verification, not the current
+container release. Its Docker-unavailable statements are historical.
+
 ## What was run
 
 | Check | Result | Notes |

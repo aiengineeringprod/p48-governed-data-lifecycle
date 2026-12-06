@@ -21,7 +21,9 @@ test("ingests, holds, sweeps and disposes a dataset with a certificate, and docu
   const ingested = page.waitForResponse((response) =>
     response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/datasets");
   await page.getByRole("button", { name: "Ingest and classify", exact: true }).click();
-  expect((await ingested).status()).toBe(201);
+  const ingestResponse = await ingested;
+  expect(ingestResponse.status()).toBe(201);
+  const dataset = await ingestResponse.json();
   await expect(page.getByRole("status")).toContainText("Ingested");
   await expect(page.getByTestId("lifecycle-track")).toHaveClass(/stage-retained/);
   await expect(page.getByText("Complete from source")).toBeVisible();
@@ -55,13 +57,23 @@ test("ingests, holds, sweeps and disposes a dataset with a certificate, and docu
   const swept = page.waitForResponse((response) =>
     response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/retention/sweep");
   await page.getByRole("button", { name: "Run retention sweep", exact: true }).click();
-  expect((await swept).status()).toBe(200);
+  const sweepResponse = await swept;
+  expect(sweepResponse.status()).toBe(200);
+  const sweep = await sweepResponse.json();
+  expect(sweep.clock).toBe("simulated");
+  expect(sweep.results).toContainEqual(expect.objectContaining({ dataset_id: dataset.id, outcome: "disposed" }));
   await expect(page.getByRole("status")).toContainText("disposed");
   await page.screenshot({ path: join(screenshots, "retention-sweep.png"), fullPage: true });
 
   // Certificate: verify it and check the audit chain.
   await page.getByRole("button", { name: "Disposal Certificates", exact: true }).click();
+  const verified = page.waitForResponse((response) =>
+    /\/api\/v1\/disposal-certificates\/[^/]+\/verify$/.test(new URL(response.url()).pathname));
   await page.getByRole("button", { name: "Verify certificate" }).first().click();
+  const verification = await (await verified).json();
+  expect(verification).toMatchObject({ dataset_id: dataset.id, valid: true, hash_matches: true, residue_zero: true });
+  expect(Object.values(verification.residue_now)).not.toHaveLength(0);
+  expect(Object.values(verification.residue_now).every((count) => count === 0)).toBe(true);
   await expect(page.getByRole("status").first()).toContainText("Receipt matches", { timeout: 15000 });
   await page.getByRole("button", { name: "Verify chain", exact: true }).click();
   await expect(page.getByRole("status").last()).toContainText("Chain valid", { timeout: 15000 });
@@ -71,7 +83,21 @@ test("ingests, holds, sweeps and disposes a dataset with a certificate, and docu
   await expect(page.getByRole("heading", { name: "Copies are personal data" })).toBeVisible();
   await page.screenshot({ path: join(screenshots, "knowledge-base.png"), fullPage: true });
 
+  await page.getByRole("button", { name: "Code Explained", exact: true }).click();
+  await expect(page.locator(".source-code")).toContainText("def ");
+  await page.getByRole("button", { name: "Tools & Frameworks", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Tools & Frameworks", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Term Glossary", exact: true }).click();
+  await expect(page.locator(".glossary-grid article").first()).toBeVisible();
   await page.getByRole("button", { name: "Check My Understanding", exact: true }).click();
+  const questions = page.locator(".question");
+  const count = await questions.count();
+  expect(count).toBeGreaterThanOrEqual(7);
+  for (let index = 0; index < count; index += 1) {
+    await questions.nth(index).getByRole("button").first().click();
+  }
+  await page.getByRole("button", { name: /Check all \d+ answers/ }).click();
+  await expect(page.locator(".quiz-score[role='status']")).toContainText(`/ ${count} correct`);
   await page.screenshot({ path: join(screenshots, "understanding.png"), fullPage: true });
 
   await page.getByRole("button", { name: "API Explorer", exact: true }).click();
@@ -79,4 +105,15 @@ test("ingests, holds, sweeps and disposes a dataset with a certificate, and docu
   await page.screenshot({ path: join(screenshots, "api-explorer.png"), fullPage: true });
 
   expect(failures).toEqual([]);
+});
+
+test("keeps mobile lifecycle controls within the viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const key = process.env.P48_GOVERNANCE_KEY;
+  if (!key) throw new Error("P48_GOVERNANCE_KEY is required for end-to-end testing");
+  await page.getByLabel("API key", { exact: true }).fill(key);
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Ingest and classify", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });

@@ -88,7 +88,14 @@ export default function App() {
     <Icon size={17} /><span>{label}</span>{page === label && <span className="nav-indicator" />}</button>;
 
   const workspaceIcons: LucideIcon[] = [Database, Scale, BadgeCheck];
-  const knowledgeIcons: LucideIcon[] = [Info, Code2, Layers, BookOpen, Braces];
+  const knowledgeIcons: Record<string, LucideIcon> = {
+    "About this Project": Info,
+    "From the Book": BookOpen,
+    "Code Explained": Code2,
+    "Tools & Frameworks": Layers,
+    "Term Glossary": BookOpen,
+    "API Explorer": Braces,
+  };
 
   return <div className="app-shell">
     <aside className="sidebar">
@@ -98,7 +105,7 @@ export default function App() {
         <span className="nav-label">WORKSPACE</span>
         {workspacePages.map((label, index) => nav(label, workspaceIcons[index]))}
         <span className="nav-label knowledge-label"><BookOpen size={13} /> KNOWLEDGE BASE</span>
-        {knowledgePages.map((label, index) => nav(label, knowledgeIcons[index], true))}
+        {knowledgePages.map((label) => nav(label, knowledgeIcons[label] ?? BookOpen, true))}
       </nav>
       <div className="sidebar-bottom">
         {nav("Check My Understanding", CircleHelp)}
